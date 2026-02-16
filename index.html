@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Card Game</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --text-color: #ffffff;
+            --card-back: #2c3e50;
+            --card-front: #ecf0f1;
+            --accent-color: #3498db;
+            --success-color: #2ecc71;
+            --warning-color: #f1c40f;
+            --overlay-bg: rgba(0, 0, 0, 0.85);
+            --grid-cols: 4; /* Dynamic grid columns */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* Controls Area */
+        .top-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        select {
+            padding: 8px;
+            border-radius: 4px;
+            background: #2c3e50;
+            color: white;
+            border: 1px solid #34495e;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        .sound-toggle {
+            background: none;
+            border: 1px solid #555;
+            padding: 5px 10px;
+            font-size: 1.2rem;
+        }
+
+        /* Stats Bar */
+        .stats-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 8px;
+            flex-wrap: wrap;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .stat-label {
+            color: #aaa;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            font-family: monospace;
+            font-size: 1.2rem;
+        }
+
+        .stars {
+            color: var(--warning-color);
+            letter-spacing: 2px;
+        }
+
+        /* Game Grid */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(var(--grid-cols), 1fr);
+            gap: 10px;
+            perspective: 1000px;
+            max-width: 600px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        /* Card Styles */
+        .card {
+            background-color: transparent;
+            aspect-ratio: 3/4;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+        }
+
+        .card.flipped, .card.matched {
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        .card.matched .card-front {
+            border: 2px solid var(--success-color);
+            box-shadow: 0 0 10px var(--success-color);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, var(--card-back), #34495e);
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 1.5rem;
+            transform: rotateY(0deg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .card-back::after {
+            content: "?";
+            font-weight: bold;
+        }
+
+        .card-front {
+            background-color: var(--card-front);
+            color: #333;
+            transform: rotateY(180deg);
+        }
+
+        /* Buttons */
+        .btn-primary {
+            padding: 12px 24px;
+            font-size: 1rem;
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        /* Modal / Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--overlay-bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background-color: #2c3e50;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            width: 400px;
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+            position: relative;
+            z-index: 102;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-title {
+            font-size: 2rem;
+            color: var(--success-color);
+            margin-bottom: 20px;
+        }
+
+        .modal-stats {
+            margin-bottom: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .modal-stat-item {
+            display: flex;
+            flex-direction: column;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .modal-stat-val {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+        }
+
+        .modal-stat-lbl {
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 101;
+        }
+
+        /* Responsive */
+        @media (max-width: 500px) {
+            .game-board {
+                gap: 5px;
+                padding: 0 5px;
+            }
+            .card-face {
+                font-size: 1.5rem;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+            .stats-container {
+                font-size: 0.9rem;
+                padding: 10px;
+            }
+            .stat-value {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Memory Match</h1>
+        
+        <div class="top-controls">
+            <div>
+                <label for="difficulty" style="color:#aaa; font-size:0.9rem; margin-right:5px;">Level:</label>
+                <select id="difficulty" onchange="changeDifficulty()">
+                    <option value="easy">Easy (4x4)</option>
+                    <option value="medium">Medium (4x5)</option>
+                    <option value="hard">Hard (6x6)</option>
+                </select>
+            </div>
+            <button class="sound-toggle" id="soundBtn" onclick="toggleSound()">🔊</button>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-box">
+                <span class="stat-label">Moves</span>
+                <span class="stat-value" id="moves">0</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Time</span>
+                <span class="stat-value" id="time">00:00</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Rating</span>
+                <span class="stat-value stars" id="rating">★★★</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Best</span>
+                <span class="stat-value" id="bestScore">-</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="game-board" id="gameBoard">
+        <!-- Cards will be injected here -->
+    </div>
+
+    <button class="btn-primary" onclick="restartGame()">Restart Game</button>
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Game Over Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content">
+            <h2 class="modal-title">You Won!</h2>
+            <div class="modal-stats">
+                <div class="modal-stat-item">
+                    <span class="modal-stat-val" id="finalMoves">0</span>
+                    <span class="modal-stat-lbl">Moves</span>
+                </div>
+                <div class="modal-stat-item">
+                    <span class="modal-stat-val" id="finalTime">00:00</span>
+                    <span class="modal-stat-lbl">Time</span>
+                </div>
+                <div class="modal-stat-item">
+                    <span class="modal-stat-val stars" id="finalRating">★★★</span>
+                    <span class="modal-stat-lbl">Rating</span>
+                </div>
+                 <div class="modal-stat-item">
+                    <span class="modal-stat-val" id="finalBest">0</span>
+                    <span class="modal-stat-lbl">All-Time Best</span>
+                </div>
+            </div>
+            <p style="margin-bottom: 20px; color: #ddd;">Great memory! Ready to beat your score?</p>
+            <button class="btn-primary" onclick="closeModalAndRestart()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * AUDIO SYSTEM (Web Audio API)
+         * No external files needed.
+         */
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+        let isSoundEnabled = true;
+
+        function playSound(type) {
+            if (!isSoundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'flip') {
+                // Short "tick" sound
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'match') {
+                // Pleasant major chord arpeggio
+                playNote(523.25, 0, 0.1); // C5
+                playNote(659.25, 0.1, 0.1); // E5
+                playNote(783.99, 0.2, 0.2); // G5
+            } else if (type === 'win') {
+                // Victory fanfare
+                playNote(523.25, 0, 0.2);
+                playNote(659.25, 0.2, 0.2);
+                playNote(783.99, 0.4, 0.2);
+                playNote(1046.50, 0.6, 0.6); // C6
+            }
+        }
+
+        function playNote(freq, startTime, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime + startTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + startTime + duration);
+            
+            osc.start(audioCtx.currentTime + startTime);
+            osc.stop(audioCtx.currentTime + startTime + duration);
+        }
+
+        function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            document.getElementById('soundBtn').textContent = isSoundEnabled ? '🔊' : '🔇';
+        }
+
+        /**
+         * GAME LOGIC
+         */
+        const allEmojis = ['🚀', '🌟', '🎸', '🍕', '🐱', '🌵', '💎', '🍦', '🎈', '🐶', '🦄', '🍔', '🎁', '⚡', '🔥', '🌈', '⚽', '🎨'];
+        
+        const difficulties = {
+            easy: { rows: 4, cols: 4, pairs: 8, baseScore: 12 },
+            medium: { rows: 5, cols: 4, pairs: 10, baseScore: 15 },
+            hard: { rows: 6, cols: 6, pairs: 18, baseScore: 30 }
+        };
+
+        let currentDiff = 'easy';
+        let cards = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let timer = 0;
+        let timerInterval = null;
+        let isGameActive = false;
+        let isProcessing = false;
+
+        // DOM Elements
+        const boardElement = document.getElementById('gameBoard');
+        const movesElement = document.getElementById('moves');
+        const timeElement = document.getElementById('time');
+        const ratingElement = document.getElementById('rating');
+        const bestScoreElement = document.getElementById('bestScore');
+        const modalElement = document.getElementById('modal');
+        const diffSelect = document.getElementById('difficulty');
+
+        function initializeGame() {
+            // Stop Confetti
+            stopConfetti();
+
+            // Set Config
+            const config = difficulties[currentDiff];
+            document.documentElement.style.setProperty('--grid-cols', config.cols);
+
+            // Reset state
+            matchedPairs = 0;
+            moves = 0;
+            timer = 0;
+            flippedCards = [];
+            isGameActive = false;
+            isProcessing = false;
+            
+            // Clear UI
+            movesElement.textContent = '0';
+            timeElement.textContent = '00:00';
+            updateRating();
+            loadBestScore();
+            modalElement.classList.remove('active');
+            clearInterval(timerInterval);
+            
+            // Prepare Deck
+            const gameEmojis = allEmojis.slice(0, config.pairs);
+            cards = [...gameEmojis, ...gameEmojis];
+            shuffleCards(cards);
+            
+            // Render Board
+            renderBoard();
+        }
+
+        function changeDifficulty() {
+            currentDiff = diffSelect.value;
+            initializeGame();
+        }
+
+        function shuffleCards(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function renderBoard() {
+            boardElement.innerHTML = '';
+            cards.forEach((emoji, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.index = index;
+                card.dataset.value = emoji;
+
+                const frontFace = document.createElement('div');
+                frontFace.classList.add('card-face', 'card-front');
+                frontFace.textContent = emoji;
+
+                const backFace = document.createElement('div');
+                backFace.classList.add('card-face', 'card-back');
+
+                card.appendChild(frontFace);
+                card.appendChild(backFace);
+
+                card.addEventListener('click', () => handleCardClick(card));
+                boardElement.appendChild(card);
+            });
+        }
+
+        function handleCardClick(card) {
+            if (isProcessing || card.classList.contains('matched') || card.classList.contains('flipped')) return;
+
+            if (!isGameActive) {
+                isGameActive = true;
+                startTimer();
+            }
+
+            playSound('flip');
+            card.classList.add('flipped');
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                incrementMoves();
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            isProcessing = true;
+            const [card1, card2] = flippedCards;
+
+            if (card1.dataset.value === card2.dataset.value) {
+                handleMatch(card1, card2);
+            } else {
+                handleMismatch(card1, card2);
+            }
+        }
+
+        function handleMatch(card1, card2) {
+            setTimeout(() => {
+                playSound('match');
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+                matchedPairs++;
+                flippedCards = [];
+                isProcessing = false;
+
+                if (matchedPairs === difficulties[currentDiff].pairs) {
+                    endGame();
+                }
+            }, 500);
+        }
+
+        function handleMismatch(card1, card2) {
+            setTimeout(() => {
+                card1.classList.remove('flipped');
+                card2.classList.remove('flipped');
+                flippedCards = [];
+                isProcessing = false;
+            }, 1000);
+        }
+
+        function incrementMoves() {
+            moves++;
+            movesElement.textContent = moves;
+            updateRating();
+        }
+
+        function updateRating() {
+            const config = difficulties[currentDiff];
+            let stars = 3;
+            // Simple rating logic: 
+            // 3 stars = perfect + 25% buffer
+            // 2 stars = perfect + 50% buffer
+            // 1 star = worse
+            const perfectMoves = config.pairs; // Minimum moves is # of pairs
+            
+            if (moves > perfectMoves + (config.pairs * 0.5)) stars = 2;
+            if (moves > perfectMoves + config.pairs) stars = 1;
+            if (moves === 0) stars = 3; // Start of game
+
+            let starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+            ratingElement.textContent = starStr;
+            return starStr;
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                timer++;
+                timeElement.textContent = formatTime(timer);
+            }, 1000);
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function saveBestScore() {
+            const key = `memoryGame_${currentDiff}_best`;
+            const currentBest = localStorage.getItem(key);
+            
+            // Logic: Fewer moves is better. If moves equal, less time is better.
+            let isNewBest = false;
+            if (!currentBest) {
+                isNewBest = true;
+            } else {
+                const best = JSON.parse(currentBest);
+                if (moves < best.moves || (moves === best.moves && timer < best.time)) {
+                    isNewBest = true;
+                }
+            }
+
+            if (isNewBest) {
+                localStorage.setItem(key, JSON.stringify({ moves: moves, time: timer }));
+            }
+        }
+
+        function loadBestScore() {
+            const key = `memoryGame_${currentDiff}_best`;
+            const best = localStorage.getItem(key);
+            if (best) {
+                const parsed = JSON.parse(best);
+                bestScoreElement.textContent = `${parsed.moves} Moves`;
+            } else {
+                bestScoreElement.textContent = '-';
+            }
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            isGameActive = false;
+            playSound('win');
+            saveBestScore();
+            
+            document.getElementById('finalMoves').textContent = moves;
+            document.getElementById('finalTime').textContent = formatTime(timer);
+            document.getElementById('finalRating').textContent = ratingElement.textContent;
+            document.getElementById('finalBest').textContent = bestScoreElement.textContent;
+            
+            setTimeout(() => {
+                modalElement.classList.add('active');
+                startConfetti();
+            }, 600);
+        }
+
+        function closeModalAndRestart() {
+            initializeGame();
+        }
+
+        function restartGame() {
+            initializeGame();
+        }
+
+        /**
+         * CONFETTI ANIMATION
+         * Simple Canvas Particle System
+         */
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let confettiParticles = [];
+        let animationId = null;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.size = Math.random() * 10 + 5;
+                this.speedY = Math.random() * 3 + 2;
+                this.speedX = Math.random() * 2 - 1;
+                this.color = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = Math.random() * 10 - 5;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                this.rotation += this.rotationSpeed;
+                if (this.y > canvas.height) this.y = -10;
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation * Math.PI / 180);
+                ctx.fillStyle = this.color;
+                ctx.fillRect(0, 0, this.size, this.size);
+                ctx.restore();
+            }
+        }
+
+        function startConfetti() {
+            confettiParticles = [];
+            for (let i = 0; i < 150; i++) {
+                confettiParticles.push(new Particle());
+            }
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            confettiParticles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            animationId = requestAnimationFrame(animateConfetti);
+        }
+
+        function stopConfetti() {
+            if (animationId) cancelAnimationFrame(animationId);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', initializeGame);
+
+    </script>
+</body>
+</html>
